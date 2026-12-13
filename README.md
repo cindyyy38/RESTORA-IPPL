@@ -1,15 +1,5 @@
 # ReStora — Web App Asisten Penjualan Berbasis AI untuk Prediksi Stok, Menentukan Waktu Restock, serta Menyesuaikan Harga Jual
-
-**Proyek Implementasi Perangkat Lunak (IPPL) — Informatika ITK**
-
-- **Pengembang:** Cindy Aulia Renita (`11241023`)
-- **Dokumen Kebutuhan (SRS):** `docs/SRS_11241023.pdf`
-- **Dokumen Pengujian:** `docs/DOKUMEN_TESTING_RESTORA_11241023.docx`
-- **Panduan Belajar & Q&A Kode:** `docs/PANDUAN_BELAJAR_KODE_RESTORA.md`
-- **Teknologi:** Vue 3 (Vite + Vue Router + Tailwind CSS), Python Flask REST API, MySQL / SQLite, dan Midtrans Sandbox
-
 ---
-
 ## Struktur Direktori Proyek
 
 ```text
@@ -75,42 +65,6 @@ RESTORA PROJECT/
 ├── .env.example                      # Contoh variabel lingkungan (DB & Midtrans Sandbox)
 └── README.md
 ```
-
----
-
-## Cara Menjalankan Aplikasi
-
-### 1. Mode Praktis (Frontend Saja — Cepat untuk Demo)
-- Klik dua kali **`JALANKAN_RESTORA.bat`** (membuka `http://localhost:5173/`), atau
-- Jalankan di terminal VS Code:
-  ```bash
-  npm run dev
-  ```
-  *(Di Windows PowerShell gunakan `npm.cmd run dev`)*.
-
-### 2. Mode Full-Stack (Backend Python Flask + Database MySQL XAMPP / SQLite)
-1. *(Opsional)* Nyalakan **MySQL** di XAMPP Control Panel. Jika MySQL tidak menyala, `config/database.py` otomatis memakai **SQLite** agar server tetap berjalan tanpa error.
-2. Inisialisasi 6 tabel database (cukup sekali):
-   ```bash
-   python config/setup_db.py
-   ```
-3. Jalankan backend Flask:
-   ```bash
-   python app.py
-   ```
-   Backend aktif di **`http://127.0.0.1:5000`** (otomatis terhubung dengan frontend `http://localhost:5173/`).
-
-### 3. Menjalankan Pengujian Otomatis (Black Box & White Box)
-```bash
-npm test
-```
-Atau langsung via Python:
-```bash
-python -B -m unittest discover -s tests -v
-```
-
----
-
 ## Akun Demo Login
 
 | Peran | Username | Email | Kata Sandi |
