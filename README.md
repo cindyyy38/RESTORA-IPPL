@@ -65,9 +65,3 @@ RESTORA PROJECT/
 ├── .env.example                      # Contoh variabel lingkungan (DB & Midtrans Sandbox)
 └── README.md
 ```
-## Akun Demo Login
-
-| Peran | Username | Email | Kata Sandi |
-|---|---|---|---|
-| **Pemilik Usaha** | `cindy` | `cindy@restora.com` | `123456` |
-| **Karyawan (Kasir)** | `kasir` | `kasir@restora.com` | `123456` |
