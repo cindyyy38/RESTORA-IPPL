@@ -1,0 +1,13 @@
+{
+  "name": "restora",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ReStora - Web App Asisten Penjualan Berbasis AI untuk Prediksi Stok, Menentukan Waktu Restock, serta Menyesuaikan Harga Jual (IPPL - 11241023)",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "build:index": "npm --prefix frontend run build:index",
+    "backend": "python app.py",
+    "test": "python -B -m unittest discover -s tests -v"
+  }
+}

@@ -1,0 +1,27 @@
+# Python cache & environment
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Node.js
+node_modules/
+dist/
+npm-debug.log*
+
+# Database & Environment secrets
+*.sqlite
+*.sqlite3
+.env
+frontend/.tmp_standalone/
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Backup internal
+backup/
