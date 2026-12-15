@@ -1,12 +1,7 @@
 // ==============================================================================
-// frontend/netlify/functions/payment.mjs — Serverless API Midtrans Sandbox (Netlify)
+// frontend/netlify/functions/payment-create.mjs
+// Endpoint: POST /api/payment/sandbox/create (via _redirects -> /.netlify/functions/payment-create)
 // ==============================================================================
-// Menangani endpoint pembayaran ReStora Pro saat web di-deploy di Netlify:
-//   - POST /api/payment/sandbox/create
-//   - POST /api/payment/sandbox/verify
-// Jika Environment Variables MIDTRANS_SERVER_KEY & MIDTRANS_CLIENT_KEY diisi di
-// dashboard Netlify, otomatis terhubung ke Midtrans Snap Sandbox Live.
-// Jika belum diisi, otomatis berjalan di mode Sandbox Simulator terintegrasi.
 
 const KATALOG_PAKET = {
   bulanan: { id: 'bulanan', nama: 'ReStora Pro Bulanan', harga: 49000, durasi_hari: 30 },
@@ -72,14 +67,18 @@ function responJson(body, status = 200) {
   })
 }
 
-function formatTanggalBerlaku(durasiHari) {
-  const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-  const tgl = new Date()
-  tgl.setDate(tgl.getDate() + Number(durasiHari || 30))
-  return `${String(tgl.getDate()).padStart(2, '0')} ${bulan[tgl.getMonth()]} ${tgl.getFullYear()}`
-}
+export default async (req) => {
+  if (req.method !== 'POST') {
+    return responJson({ ok: false, pesan: 'Method not allowed.' }, 405)
+  }
 
-async function handleCreate(body) {
+  let body = {}
+  try {
+    body = await req.json()
+  } catch {
+    body = {}
+  }
+
   const paketId = String(body?.paket_id || 'bulanan').trim().toLowerCase()
   const metode = String(body?.metode || 'QRIS').trim()
   const paket = KATALOG_PAKET[paketId]
@@ -104,6 +103,7 @@ async function handleCreate(body) {
   let modeGateway = 'sandbox_simulator'
   let snapToken = ''
   let redirectUrl = ''
+  let gatewayNote = ''
 
   if (serverKey && clientKey) {
     try {
@@ -143,9 +143,11 @@ async function handleCreate(body) {
           snapToken = snapData.token
           redirectUrl = snapData.redirect_url || ''
         }
+      } else {
+        gatewayNote = `Midtrans Sandbox HTTP ${snapRes.status}`
       }
     } catch {
-      // Tetap jatuh kembali ke mode sandbox_simulator agar checkout tidak macet
+      gatewayNote = 'Gagal menghubungi Midtrans Sandbox'
     }
   }
 
@@ -168,111 +170,9 @@ async function handleCreate(body) {
       client_key: modeGateway === 'midtrans_snap_sandbox' ? clientKey : '',
       snap_js_url: MIDTRANS_SNAP_JS_URL,
       simulator_url: MIDTRANS_SIMULATOR_URL,
+      gateway_note: gatewayNote,
       pesan: `Tagihan Sandbox ${orderId} berhasil dibuat.`
     },
     201
   )
-}
-
-async function handleVerify(body) {
-  const orderId = String(body?.order_id || '').trim()
-  if (!orderId) {
-    return responJson({ ok: false, pesan: 'Order ID wajib disertakan.' }, 400)
-  }
-
-  let statusAktual = String(body?.status_simulasi || '').trim().toLowerCase()
-  const serverKey = bacaEnv('MIDTRANS_SERVER_KEY')
-
-  if (body?.mode_gateway === 'midtrans_snap_sandbox' && !statusAktual && serverKey) {
-    try {
-      const auth = btoa(`${serverKey}:`)
-      const statusRes = await fetch(
-        `https://api.sandbox.midtrans.com/v2/${encodeURIComponent(orderId)}/status`,
-        {
-          headers: {
-            Accept: 'application/json',
-            Authorization: `Basic ${auth}`
-          }
-        }
-      )
-      if (statusRes.ok) {
-        const remote = await statusRes.json()
-        statusAktual = String(remote?.transaction_status || 'pending').toLowerCase()
-      }
-    } catch {
-      return responJson({ ok: false, pesan: 'Gagal memeriksa status ke Midtrans Sandbox.' }, 502)
-    }
-  }
-
-  if (!statusAktual) statusAktual = 'settlement'
-
-  if (statusAktual === 'settlement' || statusAktual === 'capture') {
-    const plan = {
-      paket: body?.paket || 'ReStora Pro Bulanan',
-      harga: Number(body?.harga || 49000),
-      metode: body?.metode || 'QRIS',
-      aktifSampai: formatTanggalBerlaku(body?.durasi_hari || 30),
-      kodeInvoice: orderId,
-      environment: 'Midtrans Sandbox'
-    }
-    return responJson({
-      ok: true,
-      is_pro: true,
-      status: 'settlement',
-      pro_plan: plan,
-      pesan: 'Pembayaran Sandbox berhasil dikonfirmasi (Settlement). ReStora Pro aktif!'
-    })
-  }
-
-  if (statusAktual === 'pending') {
-    return responJson({
-      ok: false,
-      is_pro: false,
-      status: 'pending',
-      pesan: 'Pembayaran masih menunggu konfirmasi (Pending).'
-    })
-  }
-
-  const pesanGagal =
-    statusAktual === 'expire'
-      ? 'Waktu pembayaran Sandbox telah kedaluwarsa (Expire).'
-      : statusAktual === 'cancel'
-        ? 'Transaksi pembayaran Sandbox dibatalkan (Cancel).'
-        : 'Pembayaran ditolak oleh gateway Sandbox (Deny).'
-
-  return responJson(
-    {
-      ok: false,
-      is_pro: false,
-      status: statusAktual,
-      pesan: pesanGagal
-    },
-    400
-  )
-}
-
-export default async (req) => {
-  if (req.method !== 'POST') {
-    return responJson({ ok: false, pesan: 'Method not allowed.' }, 405)
-  }
-
-  let body = {}
-  try {
-    body = await req.json()
-  } catch {
-    body = {}
-  }
-
-  const pathname = new URL(req.url).pathname
-  if (pathname.endsWith('/create')) {
-    return handleCreate(body)
-  }
-  if (pathname.endsWith('/verify')) {
-    return handleVerify(body)
-  }
-  return responJson({ ok: false, pesan: 'Endpoint pembayaran tidak ditemukan.' }, 404)
-}
-
-export const config = {
-  path: ['/api/payment/sandbox/create', '/api/payment/sandbox/verify']
 }

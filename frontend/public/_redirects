@@ -1,1 +1,3 @@
+/api/payment/sandbox/create /.netlify/functions/payment-create 200
+/api/payment/sandbox/verify /.netlify/functions/payment-verify 200
 /* /index.html 200

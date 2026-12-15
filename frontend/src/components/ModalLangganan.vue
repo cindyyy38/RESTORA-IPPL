@@ -262,6 +262,15 @@ const verifikasiSandbox = async (statusSimulasi = 'settlement') => {
     return
   }
 
+  if (res?.status === 'pending') {
+    showToast(
+      'Menunggu Pembayaran',
+      res?.pesan || 'Pembayaran masih Pending di Midtrans Sandbox. Selesaikan pembayaran lalu cek lagi.',
+      'info'
+    )
+    return
+  }
+
   pesanErrorSandbox.value = res?.pesan || 'Pembayaran gagal diproses.'
   showToast('Pembayaran Gagal', pesanErrorSandbox.value, 'error')
 }
@@ -547,6 +556,16 @@ const kembaliKeBasic = async () => {
         <!-- Konfirmasi Pembayaran -->
         <div class="space-y-2">
           <button
+            v-if="tagihanSandbox.mode === 'midtrans_snap_sandbox'"
+            type="button"
+            :disabled="sedangMemproses"
+            @click="verifikasiSandbox('')"
+            class="w-full py-2.5 px-4 rounded-xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm cursor-pointer"
+          >
+            {{ sedangMemproses ? 'Memeriksa Midtrans...' : 'Cek Status Pembayaran Midtrans' }}
+          </button>
+          <button
+            v-else
             type="button"
             :disabled="sedangMemproses"
             @click="verifikasiSandbox('settlement')"
