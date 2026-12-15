@@ -105,7 +105,7 @@ export default async (req) => {
   let redirectUrl = ''
   let gatewayNote = ''
 
-  if (serverKey && clientKey) {
+  if (serverKey) {
     try {
       const auth = btoa(`${serverKey}:`)
       const snapRes = await fetch(MIDTRANS_SNAP_SANDBOX_URL, {

@@ -426,9 +426,83 @@ const kembaliKeBasic = async () => {
           </div>
         </div>
 
-        <!-- Tampilan QRIS dengan Gambar QR Code -->
+        <!-- Mode Live Midtrans Snap Sandbox (terhubung langsung ke server Midtrans) -->
         <div
-          v-if="tagihanSandbox.metode === 'QRIS'"
+          v-if="tagihanSandbox.mode === 'midtrans_snap_sandbox'"
+          class="p-4 rounded-xl border border-blue-200 bg-blue-50/40 space-y-3"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-900">Halaman Pembayaran Resmi Midtrans</p>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Terhubung
+            </span>
+          </div>
+
+          <button
+            v-if="tagihanSandbox.snap_token && tagihanSandbox.client_key"
+            type="button"
+            @click="bukaPopupMidtrans"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-[16px]">qr_code_2</span>
+            <span>Buka Popup Pembayaran Midtrans ({{ tagihanSandbox.metode }})</span>
+          </button>
+
+          <a
+            v-else-if="tagihanSandbox.redirect_url"
+            :href="tagihanSandbox.redirect_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs"
+          >
+            <span class="material-symbols-outlined text-[16px]">qr_code_2</span>
+            <span>Buka Halaman Pembayaran Midtrans ({{ tagihanSandbox.metode }})</span>
+            <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+          </a>
+
+          <ol
+            v-if="tagihanSandbox.metode === 'QRIS'"
+            class="list-decimal list-inside text-[11px] text-slate-600 space-y-1 leading-relaxed"
+          >
+            <li>Klik tombol hitam di atas untuk menampilkan <strong>kode QRIS asli dari Midtrans</strong>.</li>
+            <li>Klik kanan gambar QR -> <strong>Salin alamat gambar</strong>, lalu tempel di Simulator Midtrans (menu QRIS -> Scan QR -> Pay).</li>
+            <li>Kembali ke halaman ini lalu klik <strong>Cek Status Pembayaran Midtrans</strong> di bawah.</li>
+          </ol>
+          <ol
+            v-else
+            class="list-decimal list-inside text-[11px] text-slate-600 space-y-1 leading-relaxed"
+          >
+            <li>Klik tombol hitam di atas untuk melihat detail pembayaran resmi dari Midtrans.</li>
+            <li>Selesaikan pembayaran uji coba melalui Simulator Midtrans.</li>
+            <li>Kembali ke halaman ini lalu klik <strong>Cek Status Pembayaran Midtrans</strong> di bawah.</li>
+          </ol>
+
+          <div class="pt-1 border-t border-blue-200/70 flex flex-wrap items-center gap-3">
+            <a
+              :href="tagihanSandbox.simulator_url || 'https://simulator.sandbox.midtrans.com/'"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline"
+            >
+              <span>Buka Simulator Pembayaran Midtrans</span>
+              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            </a>
+            <a
+              v-if="tagihanSandbox.redirect_url && tagihanSandbox.client_key"
+              :href="tagihanSandbox.redirect_url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:underline"
+            >
+              <span>Buka di Tab Baru</span>
+              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Mode Lokal: Tampilan QRIS dengan Gambar QR Code -->
+        <div
+          v-else-if="tagihanSandbox.metode === 'QRIS'"
           class="p-4 rounded-xl border border-slate-200 bg-white space-y-3"
         >
           <div class="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -486,33 +560,9 @@ const kembaliKeBasic = async () => {
           <p class="text-[11px] text-slate-500 leading-relaxed">
             Scan kode QRIS di atas melalui e-wallet (GoPay, OVO, DANA, ShopeePay) atau m-Banking, lalu klik konfirmasi di bawah.
           </p>
-
-          <div
-            v-if="tagihanSandbox.mode === 'midtrans_snap_sandbox'"
-            class="flex flex-wrap items-center gap-3 pt-1"
-          >
-            <button
-              v-if="tagihanSandbox.snap_token && tagihanSandbox.client_key"
-              type="button"
-              @click="bukaPopupMidtrans"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline cursor-pointer"
-            >
-              <span>Buka Popup Midtrans Snap</span>
-              <span class="material-symbols-outlined text-[14px]">qr_code_2</span>
-            </button>
-            <a
-              :href="tagihanSandbox.simulator_url || 'https://simulator.sandbox.midtrans.com/'"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline"
-            >
-              <span>Buka Simulator Midtrans</span>
-              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-            </a>
-          </div>
         </div>
 
-        <!-- Kode Bayar / Nomor VA (untuk selain QRIS) -->
+        <!-- Mode Lokal: Kode Bayar / Nomor VA (untuk selain QRIS) -->
         <div v-else class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2">
           <p class="text-[11px] font-semibold text-slate-500">Kode Pembayaran / Virtual Account</p>
           <div class="flex items-center justify-between gap-2">
@@ -528,29 +578,6 @@ const kembaliKeBasic = async () => {
           <p class="text-[11px] text-slate-500 leading-relaxed">
             Pembayaran diproses melalui gateway uji coba (Midtrans) tanpa memotong saldo asli.
           </p>
-          <div
-            v-if="tagihanSandbox.mode === 'midtrans_snap_sandbox'"
-            class="flex flex-wrap items-center gap-3 pt-1"
-          >
-            <button
-              v-if="tagihanSandbox.snap_token && tagihanSandbox.client_key"
-              type="button"
-              @click="bukaPopupMidtrans"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline cursor-pointer"
-            >
-              <span>Buka Popup Midtrans Snap</span>
-              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-            </button>
-            <a
-              :href="tagihanSandbox.simulator_url || 'https://simulator.sandbox.midtrans.com/'"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline"
-            >
-              <span>Buka Simulator Pembayaran Midtrans</span>
-              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-            </a>
-          </div>
         </div>
 
         <!-- Konfirmasi Pembayaran -->

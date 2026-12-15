@@ -215,7 +215,7 @@ def api_payment_config():
     """Mengembalikan informasi mode payment gateway sandbox yang aktif."""
     server_key = os.environ.get("MIDTRANS_SERVER_KEY", app_config.MIDTRANS_SERVER_KEY).strip()
     client_key = os.environ.get("MIDTRANS_CLIENT_KEY", app_config.MIDTRANS_CLIENT_KEY).strip()
-    live_sandbox = bool(server_key and client_key)
+    live_sandbox = bool(server_key)
     return jsonify({
         "ok": True,
         "environment": "sandbox",
@@ -247,7 +247,7 @@ def api_payment_sandbox_create():
     snap_token = ""
     redirect_url = ""
 
-    if server_key and client_key:
+    if server_key:
         snap_res, snap_err = _panggil_midtrans_snap_sandbox(
             order_id=order_id,
             paket=paket,
