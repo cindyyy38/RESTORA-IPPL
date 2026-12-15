@@ -1,13 +1,5 @@
 # ReStora — Web App Asisten Penjualan Berbasis AI untuk Prediksi Stok, Menentukan Waktu Restock, serta Menyesuaikan Harga Jual
 
-**Proyek Implementasi Perangkat Lunak (IPPL) — Informatika ITK**
-
-- **Pengembang:** Cindy Aulia Renita (`11241023`)
-- **Dokumen Kebutuhan (SRS):** `docs/SRS_11241023.pdf`
-- **Dokumen Pengujian:** `docs/DOKUMEN_TESTING_RESTORA_11241023.docx`
-- **Panduan Belajar & Q&A Kode:** `docs/PANDUAN_BELAJAR_KODE_RESTORA.md`
-- **Teknologi:** Vue 3 (Vite + Vue Router + Tailwind CSS), Python Flask REST API, MySQL / SQLite, dan Midtrans Sandbox
-
 ---
 
 ## Struktur Direktori Proyek
@@ -110,10 +102,3 @@ python -B -m unittest discover -s tests -v
 ```
 
 ---
-
-## Akun Demo Login
-
-| Peran | Username | Email | Kata Sandi |
-|---|---|---|---|
-| **Pemilik Usaha** | `cindy` | `cindy@restora.com` | `123456` |
-| **Karyawan (Kasir)** | `kasir` | `kasir@restora.com` | `123456` |

@@ -67,6 +67,89 @@ const metodeAktifObj = computed(
   () => daftarMetode.find((m) => m.id === metodeDipilih.value) || daftarMetode[0]
 )
 
+// Pembentuk matriks QR visual 25x25 (pola Finder, Alignment, Timing + modul unik dari Order ID)
+const buatMatriksQr = (benihTeks) => {
+  const n = 25
+  const grid = Array.from({ length: n }, () => Array(n).fill(false))
+  const reserved = Array.from({ length: n }, () => Array(n).fill(false))
+
+  const tandai = (r, c, hitam) => {
+    if (r < 0 || r >= n || c < 0 || c >= n) return
+    grid[r][c] = hitam
+    reserved[r][c] = true
+  }
+
+  // 3 Finder Pattern 7x7 + pembatas putih 1 modul di tiga sudut
+  const gambarFinder = (sr, sc) => {
+    for (let dr = -1; dr <= 7; dr++) {
+      for (let dc = -1; dc <= 7; dc++) {
+        const r = sr + dr
+        const c = sc + dc
+        if (r < 0 || r >= n || c < 0 || c >= n) continue
+        const diLuar = dr === -1 || dr === 7 || dc === -1 || dc === 7
+        const bingkaiLuar = dr === 0 || dr === 6 || dc === 0 || dc === 6
+        const pusat = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4
+        tandai(r, c, !diLuar && (bingkaiLuar || pusat))
+      }
+    }
+  }
+  gambarFinder(0, 0)
+  gambarFinder(0, n - 7)
+  gambarFinder(n - 7, 0)
+
+  // Alignment Pattern 5x5 di kanan-bawah (QR Version 2)
+  for (let dr = -2; dr <= 2; dr++) {
+    for (let dc = -2; dc <= 2; dc++) {
+      const hitam = Math.max(Math.abs(dr), Math.abs(dc)) !== 1
+      tandai(n - 7 + dr, n - 7 + dc, hitam)
+    }
+  }
+
+  // Timing Pattern baris ke-6 dan kolom ke-6
+  for (let i = 8; i < n - 8; i++) {
+    tandai(6, i, i % 2 === 0)
+    tandai(i, 6, i % 2 === 0)
+  }
+  tandai(n - 8, 8, true)
+
+  // Hash FNV-1a + PRNG deterministik agar setiap Order ID menghasilkan pola QR unik
+  let seed = 2166136261
+  const str = String(benihTeks || 'RESTORA-QRIS')
+  for (let i = 0; i < str.length; i++) {
+    seed ^= str.charCodeAt(i)
+    seed = Math.imul(seed, 16777619)
+  }
+  let state = seed >>> 0 || 123456789
+  const acakBerikut = () => {
+    state ^= state << 13
+    state ^= state >>> 17
+    state ^= state << 5
+    return state >>> 0
+  }
+
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!reserved[r][c]) {
+        grid[r][c] = (acakBerikut() & 1) === 1
+      }
+    }
+  }
+  return grid
+}
+
+const qrRects = computed(() => {
+  if (!tagihanSandbox.value || tagihanSandbox.value.metode !== 'QRIS') return []
+  const benih = `${tagihanSandbox.value.order_id}|${tagihanSandbox.value.kode_bayar}|${tagihanSandbox.value.harga}`
+  const grid = buatMatriksQr(benih)
+  const rects = []
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid[r].length; c++) {
+      if (grid[r][c]) rects.push({ x: c + 2, y: r + 2 })
+    }
+  }
+  return rects
+})
+
 const tutupDanReset = () => {
   tagihanSandbox.value = null
   pesanErrorSandbox.value = ''
@@ -95,6 +178,34 @@ const muatMidtransSnapJs = (snapJsUrl, clientKey) =>
     document.head.appendChild(script)
   })
 
+const bukaPopupMidtrans = async () => {
+  const res = tagihanSandbox.value
+  if (!res || res.mode !== 'midtrans_snap_sandbox' || !res.snap_token || !res.client_key) return
+  try {
+    const snap = await muatMidtransSnapJs(res.snap_js_url, res.client_key)
+    snap.pay(res.snap_token, {
+      onSuccess: async () => {
+        await verifikasiSandbox('settlement')
+      },
+      onPending: () => {
+        showToast(
+          'Menunggu Pembayaran',
+          `Order ${res.order_id} berstatus Pending di Midtrans Sandbox.`,
+          'info'
+        )
+      },
+      onError: async () => {
+        await verifikasiSandbox('deny')
+      },
+      onClose: () => {
+        showToast('Checkout Ditutup', 'Anda dapat membuka ulang popup Midtrans kapan saja.', 'info')
+      }
+    })
+  } catch {
+    showToast('Mode Simulator Aktif', 'Popup Snap gagal dimuat; gunakan tombol konfirmasi di bawah.', 'warning')
+  }
+}
+
 const buatTagihanSandbox = async () => {
   pesanErrorSandbox.value = ''
   sedangMemproses.value = true
@@ -115,29 +226,7 @@ const buatTagihanSandbox = async () => {
 
   // Jika backend terhubung langsung ke Midtrans Snap Sandbox Live (MIDTRANS_SERVER_KEY aktif)
   if (res.mode === 'midtrans_snap_sandbox' && res.snap_token && res.client_key) {
-    try {
-      const snap = await muatMidtransSnapJs(res.snap_js_url, res.client_key)
-      snap.pay(res.snap_token, {
-        onSuccess: async () => {
-          await verifikasiSandbox('settlement')
-        },
-        onPending: () => {
-          showToast(
-            'Menunggu Pembayaran',
-            `Order ${res.order_id} berstatus Pending di Midtrans Sandbox.`,
-            'info'
-          )
-        },
-        onError: async () => {
-          await verifikasiSandbox('deny')
-        },
-        onClose: () => {
-          showToast('Checkout Ditutup', 'Anda dapat menyelesaikan pembayaran Sandbox kapan saja.', 'info')
-        }
-      })
-    } catch {
-      showToast('Mode Simulator Aktif', 'Popup Snap gagal dimuat; gunakan tombol simulasi Sandbox di bawah.', 'warning')
-    }
+    await bukaPopupMidtrans()
   }
 }
 
@@ -148,7 +237,12 @@ const verifikasiSandbox = async (statusSimulasi = 'settlement') => {
 
   const res = await api.verifikasiPembayaranSandbox({
     order_id: tagihanSandbox.value.order_id,
-    status_simulasi: statusSimulasi
+    status_simulasi: statusSimulasi,
+    paket: tagihanSandbox.value.paket,
+    harga: tagihanSandbox.value.harga,
+    metode: tagihanSandbox.value.metode,
+    durasi_hari: tagihanSandbox.value.durasi_hari || paketAktif.value.durasiHari,
+    mode_gateway: tagihanSandbox.value.mode
   })
   sedangMemproses.value = false
 
@@ -323,8 +417,94 @@ const kembaliKeBasic = async () => {
           </div>
         </div>
 
-        <!-- Kode Bayar / Nomor VA -->
-        <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2">
+        <!-- Tampilan QRIS dengan Gambar QR Code -->
+        <div
+          v-if="tagihanSandbox.metode === 'QRIS'"
+          class="p-4 rounded-xl border border-slate-200 bg-white space-y-3"
+        >
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div>
+              <p class="text-xs font-extrabold tracking-wide text-slate-900">QRIS</p>
+              <p class="text-[10px] text-slate-500">QR Code Standar Pembayaran Nasional</p>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+              ReStora Pro
+            </span>
+          </div>
+
+          <div class="flex flex-col items-center gap-2">
+            <div class="p-2.5 rounded-xl border border-slate-200 bg-white shadow-xs">
+              <svg
+                viewBox="0 0 29 29"
+                width="176"
+                height="176"
+                shape-rendering="crispEdges"
+                role="img"
+                aria-label="Kode QR Pembayaran QRIS ReStora Pro"
+                class="block"
+              >
+                <rect width="29" height="29" fill="#ffffff" />
+                <rect
+                  v-for="(cell, idx) in qrRects"
+                  :key="idx"
+                  :x="cell.x"
+                  :y="cell.y"
+                  width="1"
+                  height="1"
+                  fill="#0f172a"
+                />
+              </svg>
+            </div>
+            <p class="text-xs font-bold text-slate-900">
+              Total: {{ formatRp(tagihanSandbox.harga) }}
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div>
+              <p class="text-[10px] text-slate-500">NMID Merchant</p>
+              <span class="font-mono text-xs font-bold text-slate-900">{{ tagihanSandbox.kode_bayar }}</span>
+            </div>
+            <button
+              type="button"
+              @click="salinKodeBayar"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              Salin
+            </button>
+          </div>
+
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Scan kode QRIS di atas melalui e-wallet (GoPay, OVO, DANA, ShopeePay) atau m-Banking, lalu klik konfirmasi di bawah.
+          </p>
+
+          <div
+            v-if="tagihanSandbox.mode === 'midtrans_snap_sandbox'"
+            class="flex flex-wrap items-center gap-3 pt-1"
+          >
+            <button
+              v-if="tagihanSandbox.snap_token && tagihanSandbox.client_key"
+              type="button"
+              @click="bukaPopupMidtrans"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline cursor-pointer"
+            >
+              <span>Buka Popup Midtrans Snap</span>
+              <span class="material-symbols-outlined text-[14px]">qr_code_2</span>
+            </button>
+            <a
+              :href="tagihanSandbox.simulator_url || 'https://simulator.sandbox.midtrans.com/'"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline"
+            >
+              <span>Buka Simulator Midtrans</span>
+              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Kode Bayar / Nomor VA (untuk selain QRIS) -->
+        <div v-else class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2">
           <p class="text-[11px] font-semibold text-slate-500">Kode Pembayaran / Virtual Account</p>
           <div class="flex items-center justify-between gap-2">
             <span class="font-mono text-sm font-bold text-slate-900">{{ tagihanSandbox.kode_bayar }}</span>
@@ -339,15 +519,29 @@ const kembaliKeBasic = async () => {
           <p class="text-[11px] text-slate-500 leading-relaxed">
             Pembayaran diproses melalui gateway uji coba (Midtrans) tanpa memotong saldo asli.
           </p>
-          <a
-            :href="tagihanSandbox.simulator_url || 'https://simulator.sandbox.midtrans.com/'"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline"
+          <div
+            v-if="tagihanSandbox.mode === 'midtrans_snap_sandbox'"
+            class="flex flex-wrap items-center gap-3 pt-1"
           >
-            <span>Buka Simulator Pembayaran Midtrans</span>
-            <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-          </a>
+            <button
+              v-if="tagihanSandbox.snap_token && tagihanSandbox.client_key"
+              type="button"
+              @click="bukaPopupMidtrans"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline cursor-pointer"
+            >
+              <span>Buka Popup Midtrans Snap</span>
+              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            </button>
+            <a
+              :href="tagihanSandbox.simulator_url || 'https://simulator.sandbox.midtrans.com/'"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] hover:underline"
+            >
+              <span>Buka Simulator Pembayaran Midtrans</span>
+              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            </a>
+          </div>
         </div>
 
         <!-- Konfirmasi Pembayaran -->
